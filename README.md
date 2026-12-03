@@ -143,6 +143,7 @@ That's the whole surface, apart from these:
 ```swift
 AdgeistCore.shared.initialize()
 await AdgeistCore.shared.requestAdTrackingAutorisation()    // -> Bool
+AdgeistCore.shared.setUserDetails(userId:userName:email:phone:)   // all optional
 
 struct AdgeistEvent {
     let code: String            // "AE1" and friends
@@ -153,6 +154,72 @@ struct AdgeistEvent {
 ```
 
 Everything except the ID has a default, so pass only what you need. Swift wants the arguments in the order above — you can skip any of them, but you can't reorder the ones you keep.
+
+### Custom styling
+
+You can make display and companion ads match the look of your app: colours, corners, border, fonts and the call-to-action button. Pass `styleOptions` to `AdBanner` or `AdView`, and pass `fontUrl` if you want to load your own font. Both go after `reserveSpace` in the argument list.
+
+```swift
+let brandStyle = AdStyleOptions(
+    backgroundColor: "#141A17",
+    cornerRadius: "MD",
+    showBorder: false,
+    adLabel: "SPONSORED",
+    titleColor: "#F5F7F6",
+    titleFontStyle: "BOLD",
+    ctaStyle: "OUTLINE",
+    ctaShape: "ROUNDED"
+)
+
+AdBanner(
+    adId: "YOUR_AD_SPACE_ID",
+    width: 300,
+    height: 250,
+    styleOptions: brandStyle,
+    fontUrl: "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap"
+)
+```
+
+To check the look before your ad space is live, pass the same style and font to a [preview](#preview):
+
+```swift
+AdBannerPreview(
+    type: .display,
+    width: 300,
+    height: 250,
+    styleOptions: brandStyle,
+    fontUrl: "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap"
+)
+```
+
+Good to know:
+
+- Styling works on display and companion ads. Banner ads aren't styled.
+- Anything you set here overrides the styling set for the ad space on adgeist.ai. Anything you leave out keeps that setting, or the default in the table below if there isn't one.
+- Values are case-sensitive (`"MD"`, not `"md"`), and colours are hex: `#RGB` or `#RRGGBB`. If a value isn't valid, that field is skipped and the default is used.
+- `theme: "DARK"` gives the card a dark look in one go: a `#121417` background, `#2C3036` border, `#F2F4F6` headline and brand name, `#A0A8B1` body text and a `#23845F` button with `#FFFFFF` text. `LIGHT` keeps the defaults. Any colour you set yourself, or for the ad space on adgeist.ai, still wins over the theme.
+- `fontUrl` must be a public `https` link to either a stylesheet, such as a Google Fonts URL, or a font file (`.woff2`, `.woff`, `.ttf`, `.otf`). When you set it, it replaces `fontFamily`. If the font is hosted on another domain, that server has to allow cross-origin requests (`Access-Control-Allow-Origin`), otherwise the card uses the system font.
+
+| Field | What it changes | Values | Default |
+| --- | --- | --- | --- |
+| `backgroundColor` | Card background | Hex colour | `#FFFFFF` |
+| `cornerRadius` | How rounded the card's corners are | `SM` (4px), `MD` (8px), `LG` (12px), `XL` (16px) | Square corners |
+| `showBorder` | Whether the card has a border | `true`, `false` | `true` |
+| `borderColor` | Border colour | Hex colour | `#E0E0E0` |
+| `adLabel` | The label that marks the card as an ad | `AD`, `ADVERTISEMENT`, `SPONSORED`, `PROMOTED`, `PARTNER_CONTENT` | `AD` (shown as "Ad") |
+| `fontFamily` | Font for all text on the card. `custom` uses the font from `fontUrl` | `system-ui`, `Roboto`, `Open Sans`, `Lato`, `Montserrat`, `Inter`, `Poppins`, `custom` | System font |
+| `titleColor` | Headline colour | Hex colour | `#111418` |
+| `titleFontStyle` | Headline style | `NORMAL`, `BOLD`, `ITALIC` | `BOLD` |
+| `descriptionColor` | Body text colour | Hex colour | `#58616B` |
+| `descriptionFontStyle` | Body text style | `NORMAL`, `BOLD`, `ITALIC` | `NORMAL` |
+| `brandNameColor` | Brand name colour. Display ads only | Hex colour | `#111418` (`#58616B` on short, wide sizes where it sits above the headline) |
+| `brandNameFontStyle` | Brand name style. Display ads only | `NORMAL`, `BOLD`, `ITALIC` | Semi-bold |
+| `ctaStyle` | How the button is drawn: filled, outlined, or as a plain link | `FILLED`, `OUTLINE`, `LINK` | `FILLED` |
+| `ctaShape` | Shape of the button's corners | `SQUARE`, `ROUNDED`, `PILL` | `PILL` |
+| `ctaBackgroundColor` | Button fill colour. Only used when `ctaStyle` is `FILLED` | Hex colour | `#1E6B52` |
+| `ctaTextColor` | Button text colour | Hex colour | `#FFFFFF` |
+| `ctaBorderColor` | Button border colour | Hex colour | No border |
+| `theme` | Preset colours for the card, text and button. Any colour field you set overrides the theme's value for that field | `LIGHT`, `DARK` | `LIGHT` |
 
 ## Preview
 
@@ -291,6 +358,23 @@ Attach `onEvent`, print the code, and check it against this list. It's almost al
 **No events at all** — `load()` never ran, or the view never made it into the window. UIKit needs the explicit call; SwiftUI handles it on appear.
 
 When you can't tell whether it's your layout or the delivery, render the same placement with a [preview](#preview). If the preview looks right, the layout is sound and the problem is on the request side.
+
+## User details
+
+Optional. Attach user details for targeted ads.
+
+```swift
+AdgeistCore.shared.setUserDetails(
+    userId: "12345",
+    userName: "Jane Doe",
+    email: "jane@example.com",
+    phone: "+91833838383"
+)
+```
+
+Every argument is optional, so pass only what you have. Phone numbers need the country code — `"+91833838383"`, not `"833838383"`.
+
+Call it when the user signs in, and again whenever one of the details changes. What you pass is remembered between launches, so once per sign-in is enough.
 
 ## Tracking authorisation
 
