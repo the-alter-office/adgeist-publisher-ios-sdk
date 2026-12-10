@@ -138,7 +138,7 @@ final class FeedViewController: UIViewController {
 
 `AdView` is `@MainActor` and has no `init(coder:)`, so build it in code and keep it off your storyboards.
 
-That's the whole surface, apart from these:
+That's the whole surface for display ads, apart from these:
 
 ```swift
 AdgeistCore.shared.initialize()
@@ -220,6 +220,205 @@ Good to know:
 | `ctaTextColor` | Button text colour | Hex colour | `#FFFFFF` |
 | `ctaBorderColor` | Button border colour | Hex colour | No border |
 | `theme` | Preset colours for the card, text and button. Any colour field you set overrides the theme's value for that field | `LIGHT`, `DARK` | `LIGHT` |
+
+## Instream video ads
+
+Instream ads play inside your own video player. At the break times you choose, AdgeistKit pauses your video, plays an Adgeist video ad over your player, and then resumes your video where it stopped.
+
+You need AdgeistKit 1.1.0 or later and a **video** ad space from [adgeist.ai](https://adgeist.ai).
+
+### 1. Connect your player
+
+Conform to `AdgeistPlayerAdapter` so AdgeistKit can read your player's position and pause and resume it. For `AVPlayer`:
+
+```swift
+import AVFoundation
+import AdgeistKit
+
+@MainActor
+final class AVPlayerAdapter: AdgeistPlayerAdapter {
+
+    private let player: AVPlayer
+
+    init(player: AVPlayer) {
+        self.player = player
+    }
+
+    var currentTime: TimeInterval {
+        player.currentTime().seconds
+    }
+
+    var duration: TimeInterval? {
+        guard let seconds = player.currentItem?.duration.seconds, seconds.isFinite else { return nil }
+        return seconds
+    }
+
+    var isPlaying: Bool {
+        player.rate != 0
+    }
+
+    var isMuted: Bool {
+        player.isMuted || player.volume == 0
+    }
+
+    func pause() {
+        player.pause()
+    }
+
+    func play() {
+        player.play()
+    }
+}
+```
+
+Return `nil` from `duration` while the video's length isn't known yet, and for live streams.
+
+### 2. Choose the break times
+
+| Break time      | When the ad plays                 |
+| --------------- | --------------------------------- |
+| `.seconds(0)`   | Pre-roll, before the video starts |
+| `.seconds(30)`  | 30 seconds into the video         |
+| `.percent(50)`  | Halfway through the video         |
+| `.percent(100)` | Post-roll, when the video ends    |
+
+Each break plays once. Breaks the viewer seeks past are skipped. Percent breaks don't play on live streams (`VideoInfo(live: true)`) or while the video's length is unknown.
+
+### 3. Start ads for the video
+
+Call `attach` right after you give your player the video, and keep the session for as long as the video is on screen:
+
+```swift
+player.replaceCurrentItem(with: AVPlayerItem(url: videoURL))
+player.play()
+
+session = AdgeistInstream.attach(
+    host: playerContainer,
+    adspaceId: "YOUR_VIDEO_AD_SPACE_ID",
+    player: AVPlayerAdapter(player: player),
+    breaks: [.seconds(0), .percent(50), .percent(100)],
+    videoInfo: VideoInfo(live: false),
+    infoHost: adInfoContainer
+)
+```
+
+`host` is a plain `UIView` that contains your video, such as the view your `AVPlayerLayer` draws into or the view you put `AVPlayerViewController.view` in. The ad covers exactly that view and follows its size. Add your player to it before you call `attach`, and don't pass `AVPlayerViewController.view` or its `contentOverlayView` directly. `videoInfo` and `infoHost` are optional. See [Ad info bar](#ad-info-bar-optional) for `infoHost`.
+
+Start a new session for every video.
+
+| Call                        | What it does                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `session.setHost(view)`     | Moves ads to another player view. Pass `nil` when the view goes away                                               |
+| `session.setInfoHost(view)` | Moves the ad info bar to another container. Pass `nil` when the container goes away                                |
+| `session.showBreakNow()`    | Plays an ad right away, in addition to your scheduled breaks                                                       |
+| `session.detach()`          | Stops ads for this video and removes any ad on screen. Call it when the viewer closes the player or switches video |
+
+Good to know:
+
+- The ad has its own controls: mute, a countdown, and **See advertiser**, which opens the advertiser's page. Tapping the ad pauses and resumes it. Ads can't be skipped.
+- The ad starts with sound unless your player is muted. AdgeistKit doesn't change your app's audio session. Use the `.playback` category, as video apps normally do, or the ad is silent while the silent switch is on.
+- If an ad isn't ready within 3 seconds, your video resumes without one.
+- `AVPlayerViewController`'s own full-screen mode shows the video outside `host`, where the ad can't cover it. For full screen, resize `host` instead; the ad follows it.
+- Instream ads don't call `onEvent`. Impressions and clicks are reported for you.
+
+### Ad info bar (optional)
+
+During an ad, AdgeistKit can show a bar below your player with the advertiser's logo, brand name, ad title and an **OPEN** button.
+
+Put an empty view directly below your player in a vertical `UIStackView`, and pass it as `infoHost`:
+
+```swift
+let adInfoContainer = UIView()
+
+let stack = UIStackView(arrangedSubviews: [playerContainer, adInfoContainer])
+stack.axis = .vertical
+```
+
+- Keep the container empty and don't give it a height.
+- You don't need to show or hide it. The bar shows only while an ad plays in portrait and your player isn't full screen. The rest of the time AdgeistKit hides the container, so the stack view gives it no space.
+
+### SwiftUI
+
+SwiftUI's `VideoPlayer` doesn't expose its view, so show your video through a `UIViewRepresentable`. Keep the player and the session in an `ObservableObject`, so SwiftUI updates don't restart the pre-roll:
+
+```swift
+@MainActor
+final class PlayerModel: ObservableObject {
+
+    let player = AVPlayer()
+    private var session: InstreamSession?
+    private weak var host: UIView?
+
+    func load(_ url: URL) {
+        session?.detach()
+        player.replaceCurrentItem(with: AVPlayerItem(url: url))
+        player.play()
+        session = AdgeistInstream.attach(
+            host: host,
+            adspaceId: "YOUR_VIDEO_AD_SPACE_ID",
+            player: AVPlayerAdapter(player: player),
+            breaks: [.seconds(0), .percent(50), .percent(100)]
+        )
+    }
+
+    func close() {
+        session?.detach()
+        session = nil
+    }
+
+    func bind(_ view: UIView) {
+        host = view
+        session?.setHost(view)
+    }
+
+    func unbind(_ view: UIView) {
+        guard host === view else { return }
+        host = nil
+        session?.setHost(nil)
+    }
+}
+
+final class PlayerUIView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+}
+
+struct PlayerSurface: UIViewRepresentable {
+
+    let model: PlayerModel
+
+    func makeCoordinator() -> PlayerModel {
+        model
+    }
+
+    func makeUIView(context: Context) -> PlayerUIView {
+        let view = PlayerUIView()
+        (view.layer as? AVPlayerLayer)?.player = model.player
+        model.bind(view)
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerUIView, context: Context) {}
+
+    static func dismantleUIView(_ uiView: PlayerUIView, coordinator: PlayerModel) {
+        coordinator.unbind(uiView)
+    }
+}
+```
+
+```swift
+struct WatchView: View {
+
+    @StateObject private var model = PlayerModel()
+    let url: URL
+
+    var body: some View {
+        PlayerSurface(model: model)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .onAppear { model.load(url) }
+            .onDisappear { model.close() }
+    }
+}
+```
 
 ## Preview
 
