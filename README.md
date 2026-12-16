@@ -600,6 +600,7 @@ Prefixes: `AL` lifecycle, `AI` interaction, `AE` error, `AW` warning.
 | ---- | ------------------ | ---------------------- | ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------- |
 | AL1  | `AD_LOADED`        | Ad loaded successfully | Creative rendered               | —                                                                | —                                             |
 | AI1  | `AD_CLICKED`       | Ad clicked             | User taps the ad                | —                                                                | —                                             |
+| AI2  | `AD_IMPRESSION`    | Ad impression recorded | Ad viewed and impression sent   | —                                                                | —                                             |
 | AE1  | `AD_NO_FILL`       | No ad available        | Server returns no ad            | No active campaign for the ad space                              | Hide the placement                            |
 | AE2  | `AD_NETWORK_ERROR` | Ad request failed      | Ad request does not complete    | Device offline, timeout, or server error                         | Retry later                                   |
 | AW1  | `AD_WARNING`       | Ad has no size         | After the ad response           | Server returned no dimensions and no `width`/`height` was passed | Pass `width` and `height`                     |
