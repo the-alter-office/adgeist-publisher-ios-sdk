@@ -39,7 +39,7 @@ Your publisher ID goes in `Info.plist` under `ADGEIST_APP_ID`. You'll find it in
 <string>YOUR_ADGEIST_ID</string>
 ```
 
-Every ad request is attributed to that ID and carries your bundle identifier as its `Origin`. Both have to match what's registered in the dashboard. If either doesn't, the request is rejected and you get an `AW2` warning back.
+Every ad request is attributed to that ID and carries your bundle identifier as its `Origin`. Both have to match what's registered in the dashboard. If either doesn't, the request is rejected and you get an `AW6` warning back.
 
 No `ADGEIST_APP_ID` yet? You can still build against the SDK. [Preview](#preview) renders real ad layouts locally without an ID, an ad space or a network call, so the integration work doesn't have to wait on the dashboard.
 
@@ -508,7 +508,7 @@ AdBanner(
 )
 ```
 
-If a non-responsive ad comes back with no dimensions and you passed none either, the ad fills its parent and you get an `AW1` warning. That's the SDK asking you for a size.
+If a non-responsive ad comes back with no dimensions and you passed none either, the ad fills its parent and you get an `AW3` warning. That's the SDK asking you for a size.
 
 On the UIKit side, `AdView` reports its own intrinsic content size for fixed-size ads, so constrain where it sits rather than how big it is. For responsive ads, constrain the axes you didn't pass.
 
@@ -523,6 +523,7 @@ AdBanner(adId: "YOUR_AD_SPACE_ID", onEvent: { event in
     case .adClicked: break
     case .adNoFill: break
     case .adNetworkError: break
+    case .adInternalError: break
     case .adWarning: break
     }
 })
@@ -546,11 +547,13 @@ Attach `onEvent`, print the code, and check it against this list. It's almost al
 
 **`AE1`** — no campaign is running for that ad space. Your integration is fine; hide the placement when you see it.
 
-**`AW2`** — configuration. `ADGEIST_APP_ID` missing or wrong, bundle ID not whitelisted, or an ad space ID that doesn't exist.
+**`AW6`** — request rejected. `ADGEIST_APP_ID` missing or wrong, bundle ID not whitelisted, or an ad space ID that doesn't exist.
 
 **`AE2`** — the request didn't complete. Device offline, timed out, or a server error.
 
-**`AW3`** — the creative didn't render. Send us the code and `data.reason`.
+**`AE3`** — the creative didn't render. Send us the code and `data.reason`.
+
+**`AE4`** — the ad response couldn't be parsed by this SDK version. Retry later; if it keeps happening, send us the code.
 
 **`AL1`, but still a blank space** — the ad loaded into a slot with no height. See [Sizing](#sizing).
 
@@ -603,9 +606,10 @@ Prefixes: `AL` lifecycle, `AI` interaction, `AE` error, `AW` warning.
 | AI2  | `AD_IMPRESSION`    | Ad impression recorded | Ad viewed and impression sent   | —                                                                | —                                             |
 | AE1  | `AD_NO_FILL`       | No ad available        | Server returns no ad            | No active campaign for the ad space                              | Hide the placement                            |
 | AE2  | `AD_NETWORK_ERROR` | Ad request failed      | Ad request does not complete    | Device offline, timeout, or server error                         | Retry later                                   |
-| AW1  | `AD_WARNING`       | Ad has no size         | After the ad response           | Server returned no dimensions and no `width`/`height` was passed | Pass `width` and `height`                     |
-| AW2  | `AD_WARNING`       | Invalid configuration  | Before or during the ad request | Missing `ADGEIST_APP_ID`, or request rejected (HTTP 4xx)         | Check `Info.plist` and the ad space ID        |
-| AW3  | `AD_WARNING`       | Ad failed to render    | While rendering the creative    | Invalid creative or web view error                               | Contact support with `code` and `data.reason` |
+| AE3  | `AD_INTERNAL_ERROR` | Ad failed to render   | While rendering the creative    | Web view error                                                   | Contact support with `code` and `data.reason` |
+| AE4  | `AD_INTERNAL_ERROR` | Ad response could not be parsed | After the ad response  | Response format not supported by this SDK version                | Retry later; if it keeps happening, contact support with `code` |
+| AW3  | `AD_WARNING`       | Ad has no size         | After the ad response           | Server returned no dimensions and no `width`/`height` was passed | Pass `width` and `height`                     |
+| AW6  | `AD_WARNING`       | Ad request rejected    | Before or during the ad request | Missing `ADGEIST_APP_ID`, or request rejected (HTTP 4xx)         | Check `Info.plist` and the ad space ID        |
 
 A load cancelled by a newer `load()` call emits nothing.
 
