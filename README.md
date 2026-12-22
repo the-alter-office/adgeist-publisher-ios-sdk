@@ -39,7 +39,7 @@ Your publisher ID goes in `Info.plist` under `ADGEIST_APP_ID`. You'll find it in
 <string>YOUR_ADGEIST_ID</string>
 ```
 
-The ID and your bundle identifier must match what's registered in the dashboard, otherwise you get an `AW2` warning.
+The ID and your bundle identifier must match what's registered in the dashboard, otherwise you get an `AW6` warning.
 
 ## Initialize
 
@@ -477,7 +477,7 @@ AdBanner(
 )
 ```
 
-If a non-responsive ad comes back with no dimensions and you passed none, the ad fills its parent and you get an `AW1` warning.
+If a non-responsive ad comes back with no dimensions and you passed none, the ad fills its parent and you get an `AW3` warning.
 
 On the UIKit side, `AdView` reports its own intrinsic content size for fixed-size ads, so constrain where it sits rather than how big it is. For responsive ads, constrain the axes you didn't pass.
 
@@ -564,7 +564,7 @@ Prefixes: `AL` lifecycle, `AI` interaction, `AE` error, `AW` warning.
 | AL1  | `AD_LOADED`         | Ad loaded successfully          | Creative rendered               | —                                                                | —                                                               |
 | AI1  | `AD_CLICKED`        | Ad clicked                      | User taps the ad                | —                                                                | —                                                               |
 | AI2  | `AD_IMPRESSION`     | Ad impression recorded          | Ad viewed and impression sent   | —                                                                | —                                                               |
-| AE1  | `AD_NO_FILL`        | No ad available                 | Server returns no ad            | No active campaign for the ad space                              | Hide the placement                                              |
+| AE1  | `AD_NO_FILL`        | No ad available                 | Server returns no ad, or the ad has no creative | No active campaign for the ad space                              | Hide the placement                                              |
 | AE2  | `AD_NETWORK_ERROR`  | Ad request failed               | Ad request does not complete    | Device offline, timeout, or server error                         | Retry later                                                     |
 | AE3  | `AD_INTERNAL_ERROR` | Ad failed to render             | While rendering the creative    | Web view error                                                   | Contact support with `code` and `data.reason`                   |
 | AE4  | `AD_INTERNAL_ERROR` | Ad response could not be parsed | After the ad response           | Response format not supported by this SDK version                | Retry later; if it keeps happening, contact support with `code` |
